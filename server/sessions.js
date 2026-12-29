@@ -50,6 +50,9 @@ export const findBySecret = (secret) =>
 export const findByLaptop = (id) =>
   [...sessions.values()].find((s) => s.laptop === id);
 
+export const findByPhone = (id) =>
+  [...sessions.values()].find((s) => s.phone === id);
+
 export function dropPhone(id) {
   for (const s of sessions.values()) {
     if (s.phone !== id) continue;

@@ -7,6 +7,7 @@ import {
   findByCode,
   findBySecret,
   findByLaptop,
+  findByPhone,
   dropPhone,
 } from "./sessions.js";
 import { isBlocked, recordFailure } from "./limits.js";
@@ -71,6 +72,13 @@ io.on("connection", (socket) => {
     s.status = "paired";
     io.to(s.phone).emit("session:approved");
     reply({ ok: true });
+  });
+
+  socket.on("signal", (data) => {
+    const own = findByLaptop(socket.id);
+    const s = own ?? findByPhone(socket.id);
+    if (s?.status !== "paired") return;
+    io.to(own ? s.phone : s.laptop).emit("signal", data);
   });
 
   socket.on("disconnect", () => {
