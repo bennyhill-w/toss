@@ -14,8 +14,17 @@ app.get("/health", (req, res) => res.send("ok"));
 
 io.on("connection", (socket) => {
   console.log("connected:", socket.id);
-  socket.on("disconnect", () => console.log("left:", socket.id));
-  
+
+  socket.on("session:create", (reply) => {
+    if (typeof reply !== "function") return;
+    const { code, secret, expiresAt } = createSession(socket.id);
+    reply({ code, secret, expiresAt });
+  });
+
+  socket.on("disconnect", () => {
+    removeByLaptop(socket.id);
+    console.log("left:", socket.id);
+  });
 });
 
 httpServer.listen(3000, () => console.log("Toss server on 3000"));
