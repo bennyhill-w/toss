@@ -41,3 +41,20 @@ export function createSession(laptopId) {
   sessions.set(session.id, session);
   return session;
 }
+
+const open = (s) => s.status === "waiting" && s.expiresAt > Date.now();
+
+export const findBySecret = (secret) =>
+  [...sessions.values()].find((s) => s.secret === secret && open(s));
+
+export const findByLaptop = (id) =>
+  [...sessions.values()].find((s) => s.laptop === id);
+
+export function dropPhone(id) {
+  for (const s of sessions.values()) {
+    if (s.phone !== id) continue;
+    s.phone = null;
+    if (s.status === "pending") s.status = "waiting";
+    return s;
+  }
+}
