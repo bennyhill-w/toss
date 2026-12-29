@@ -25,8 +25,10 @@ io.on("connection", (socket) => {
 
   socket.on("session:create", (reply) => {
     if (typeof reply !== "function") return;
+    const old = findByLaptop(socket.id);
+    if (old?.phone) io.to(old.phone).emit("session:closed");
     const { code, secret, expiresAt } = createSession(socket.id);
-    reply({ code, secret, expiresAt });
+    reply({ code, secret, expiresIn: expiresAt - Date.now() });
   });
 
   socket.on("session:join", (data, reply) => {
@@ -54,16 +56,21 @@ io.on("connection", (socket) => {
     reply({ ok: true });
   });
 
-  socket.on("session:approve", (allow) => {
+  socket.on("session:approve", (allow, reply) => {
+    if (typeof reply !== "function") return;
     const s = findByLaptop(socket.id);
-    if (!s || s.status !== "pending" || s.expiresAt <= Date.now()) return;
-    if (allow === true) {
-      s.status = "paired";
-      io.to(s.phone).emit("session:approved");
-    } else {
-      io.to(s.phone).emit("session:rejected");
+    if (!s || s.status !== "pending")
+      return reply({ error: "No phone is waiting." });
+
+    const expired = s.expiresAt <= Date.now();
+    if (allow !== true || expired) {
+      io.to(s.phone).emit(expired ? "session:closed" : "session:rejected");
       removeByLaptop(socket.id);
+      return reply({ error: expired ? "Code expired." : "Rejected." });
     }
+    s.status = "paired";
+    io.to(s.phone).emit("session:approved");
+    reply({ ok: true });
   });
 
   socket.on("disconnect", () => {

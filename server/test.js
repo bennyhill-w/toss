@@ -7,7 +7,9 @@ laptop.emit("session:create", ({ code }) => {
   phone.emit("session:join", { code: "000000" }, console.log);
   phone.emit("session:join", { code }, console.log);
 });
-laptop.on("session:request", () => laptop.emit("session:approve", true));
+laptop.on("session:request", () =>
+  laptop.emit("session:approve", true, console.log),
+);
 phone.on("session:approved", () => {
   console.log("PAIRED");
   laptop.close();
