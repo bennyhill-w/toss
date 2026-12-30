@@ -1,5 +1,7 @@
 import express from "express";
 import { createServer } from "node:http";
+import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { Server } from "socket.io";
 import {
   createSession,
@@ -14,9 +16,12 @@ import { isBlocked, recordFailure } from "./limits.js";
 import { getIceServers } from "./turn.js";
 
 const app = express();
+const dist = fileURLToPath(new URL("../client/dist", import.meta.url));
+app.use(express.static(dist));
+app.get("/join", (req, res) => res.sendFile(join(dist, "index.html")));
+
 const httpServer = createServer(app);
 const io = new Server(httpServer, {
-  cors: { origin: "http://localhost:5173" },
   maxHttpBufferSize: 64 * 1024,
 });
 
@@ -35,7 +40,8 @@ io.on("connection", (socket) => {
 
   socket.on("session:join", (data, reply) => {
     if (typeof reply !== "function") return;
-    const ip = socket.handshake.address;
+    const ip =
+      socket.handshake.headers["cf-connecting-ip"] ?? socket.handshake.address;
     if (isBlocked(ip))
       return reply({ error: "Too many tries. Wait 10 minutes." });
 
@@ -105,4 +111,6 @@ io.on("connection", (socket) => {
   });
 });
 
-httpServer.listen(3000, () => console.log("Toss server on 3000"));
+httpServer.listen(process.env.PORT || 3000, () =>
+  console.log("Toss server on " + (process.env.PORT || 3000)),
+);
