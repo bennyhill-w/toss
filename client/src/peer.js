@@ -1,9 +1,7 @@
 import { socket } from "./socket";
 
-export function createPeer({ onOpen, onClose, onText }) {
-  const pc = new RTCPeerConnection({
-    iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
-  });
+export function createPeer({ iceServers, onOpen, onClose, onText }) {
+  const pc = new RTCPeerConnection({ iceServers });
   const queue = [];
   let channel;
 
@@ -28,8 +26,10 @@ export function createPeer({ onOpen, onClose, onText }) {
     if (description.type === "offer") await sendLocal();
   };
 
-  pc.onicecandidate = (e) =>
-    e.candidate && socket.emit("signal", { candidate: e.candidate });
+  pc.onicecandidate = (e) => {
+    if (!e.candidate) return;
+    socket.emit("signal", { candidate: e.candidate });
+  };
   pc.ondatachannel = (e) => wire(e.channel);
   socket.on("signal", handle);
 

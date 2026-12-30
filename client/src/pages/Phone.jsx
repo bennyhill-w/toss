@@ -17,9 +17,11 @@ export default function Phone() {
   };
 
   useEffect(() => {
-    socket.on("session:approved", () => {
+    socket.on("session:approved", async () => {
       setStatus("paired");
+      const { iceServers } = await socket.emitWithAck("ice:get");
       peer.current = createPeer({
+        iceServers,
         onOpen: () => setReady(true),
         onClose: () => setReady(false),
       });

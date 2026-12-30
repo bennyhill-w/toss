@@ -11,6 +11,7 @@ import {
   dropPhone,
 } from "./sessions.js";
 import { isBlocked, recordFailure } from "./limits.js";
+import { getIceServers } from "./turn.js";
 
 const app = express();
 const httpServer = createServer(app);
@@ -72,6 +73,20 @@ io.on("connection", (socket) => {
     s.status = "paired";
     io.to(s.phone).emit("session:approved");
     reply({ ok: true });
+  });
+
+  socket.on("ice:get", async (reply) => {
+    if (typeof reply !== "function") return;
+    const own = findByLaptop(socket.id);
+    const s = own ?? findByPhone(socket.id);
+    const allowed = s?.status === "paired" || (own && s.status === "pending");
+    if (!allowed) return reply({ error: "Not allowed" });
+    try {
+      reply({ iceServers: await getIceServers() });
+    } catch (e) {
+      console.error(e.message);
+      reply({ error: "Relay unavailable" });
+    }
   });
 
   socket.on("signal", (data) => {

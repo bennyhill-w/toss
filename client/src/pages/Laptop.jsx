@@ -48,8 +48,12 @@ export default function Laptop() {
     };
   }, []);
 
-  const answer = (allow) => {
-    if (allow) peer.current = createPeer({ onText: land });
+  const answer = async (allow) => {
+    if (allow) {
+      setStatus("approving");
+      const { iceServers } = await socket.emitWithAck("ice:get");
+      peer.current = createPeer({ iceServers, onText: land });
+    }
     socket.emit("session:approve", allow, (r) => {
       if (r.ok) setStatus("paired");
       else reset();
