@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { socket } from "../socket";
 import { createPeer } from "../peer";
+import FileCard from "../components/FileCard";
 
 const create = (done) => socket.emit("session:create", done);
 const KEY = "toss-laptop";
@@ -15,9 +16,9 @@ export default function Laptop() {
   const nextId = useRef(0);
   const peer = useRef(null);
 
-  const land = (text) => {
+  const land = (item) => {
     const id = ++nextId.current;
-    setItems((old) => [{ id, text }, ...old]);
+    setItems((old) => [{ id, ...item }, ...old]);
   };
 
   const closePeer = () => {
@@ -41,7 +42,8 @@ export default function Laptop() {
     closePeer();
     peer.current = createPeer({
       iceServers,
-      onText: land,
+      onText: (text) => land({ text }),
+      onFile: (file) => land({ file, url: URL.createObjectURL(file) }),
       onOpen: () => setStatus("paired"),
       onClose: () => setStatus("reconnecting"),
     });
@@ -116,28 +118,35 @@ export default function Laptop() {
       <ul>
         {items.map((item) => (
           <li key={item.id}>
-            <span>{item.text}</span>
+            {item.file ? (
+              <FileCard file={item.file} url={item.url} />
+            ) : (
+              <>
+                <span>{item.text}</span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(item.text);
+                      setCopyError("");
+                      setCopiedId(item.id);
+                      setTimeout(() => setCopiedId(null), 1500);
+                    } catch {
+                      setCopiedId(null);
+                      setCopyError("Copy failed.");
+                    }
+                  }}
+                >
+                  {copiedId === item.id ? "Copied" : "Copy"}
+                </button>
+              </>
+            )}
             <button
               type="button"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(item.text);
-                  setCopyError("");
-                  setCopiedId(item.id);
-                  setTimeout(() => setCopiedId(null), 1500);
-                } catch {
-                  setCopiedId(null);
-                  setCopyError("Copy failed.");
-                }
+              onClick={() => {
+                if (item.url) URL.revokeObjectURL(item.url);
+                setItems((old) => old.filter(({ id }) => id !== item.id));
               }}
-            >
-              {copiedId === item.id ? "Copied" : "Copy"}
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                setItems((old) => old.filter(({ id }) => id !== item.id))
-              }
             >
               Remove
             </button>

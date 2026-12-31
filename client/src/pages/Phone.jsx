@@ -10,6 +10,9 @@ export default function Phone() {
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
   const [text, setText] = useState("");
+  const [fileProgress, setFileProgress] = useState(null);
+  const [fileMessage, setFileMessage] = useState("");
+  const [sending, setSending] = useState(false);
   const peer = useRef(null);
 
   const closePeer = () => {
@@ -98,12 +101,35 @@ export default function Phone() {
     setText("");
   };
 
+  const sendFile = async (event) => {
+    const input = event.target;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    if (!ready || !peer.current) {
+      setFileMessage("Reconnecting, pick again");
+      return;
+    }
+
+    setFileMessage("");
+    setFileProgress(0);
+    setSending(true);
+    try {
+      await peer.current.sendFile(file, setFileProgress);
+      setFileMessage("Landed");
+    } catch (err) {
+      setFileMessage(err.message);
+    } finally {
+      setSending(false);
+    }
+  };
+
   return (
     <main>
       <h1>Join Session</h1>
       {status === "paired" ? (
         <>
-          <p>{ready ? "Paired" : "Connecting"}</p>
+          <p>{ready ? "Paired" : "Connecting…"}</p>
           {ready && (
             <form onSubmit={toss}>
               <input
@@ -116,6 +142,15 @@ export default function Phone() {
               </button>
             </form>
           )}
+          <input type="file" onChange={sendFile} disabled={sending} />
+          {fileProgress !== null && !fileMessage && (
+            <p>
+              {fileProgress === 1
+                ? "Confirming…"
+                : `${Math.round(fileProgress * 100)}%`}
+            </p>
+          )}
+          {fileMessage && <p>{fileMessage}</p>}
         </>
       ) : (
         <form onSubmit={join}>
