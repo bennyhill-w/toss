@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { socket } from "../socket";
 import { createPeer } from "../peer";
+import SwipeCard from "../components/SwipeCard";
 
 const KEY = "toss-phone";
 
@@ -13,6 +14,8 @@ export default function Phone() {
   const [fileProgress, setFileProgress] = useState(null);
   const [fileMessage, setFileMessage] = useState("");
   const [sending, setSending] = useState(false);
+  const [held, setHeld] = useState(null);
+  const [attempt, setAttempt] = useState(0);
   const peer = useRef(null);
 
   const closePeer = () => {
@@ -101,24 +104,33 @@ export default function Phone() {
     setText("");
   };
 
-  const sendFile = async (event) => {
+  const chooseFile = (event) => {
     const input = event.target;
     const file = input.files?.[0];
     input.value = "";
     if (!file) return;
+    setHeld(file);
+    setFileMessage("");
+    setFileProgress(null);
+  };
+
+  const tossHeld = async () => {
+    if (!held) return;
     if (!ready || !peer.current) {
       setFileMessage("Reconnecting, pick again");
       return;
     }
-
     setFileMessage("");
     setFileProgress(0);
     setSending(true);
     try {
-      await peer.current.sendFile(file, setFileProgress);
+      await peer.current.sendFile(held, setFileProgress);
       setFileMessage("Landed");
+      setHeld(null);
     } catch (err) {
       setFileMessage(err.message);
+      setFileProgress(null);
+      setAttempt((n) => n + 1);
     } finally {
       setSending(false);
     }
@@ -142,7 +154,27 @@ export default function Phone() {
               </button>
             </form>
           )}
-          <input type="file" onChange={sendFile} disabled={sending} />
+          <input type="file" onChange={chooseFile} disabled={sending} />
+          {held && (
+            <>
+              <SwipeCard
+                key={attempt}
+                onToss={tossHeld}
+                disabled={!ready || sending}
+              >
+                <p>{held.name}</p>
+                <p>Swipe up to toss</p>
+                {!ready && <p>Reconnecting, pick again</p>}
+              </SwipeCard>
+              <button
+                type="button"
+                onClick={tossHeld}
+                disabled={!ready || sending}
+              >
+                Toss
+              </button>
+            </>
+          )}
           {fileProgress !== null && !fileMessage && (
             <p>
               {fileProgress === 1
