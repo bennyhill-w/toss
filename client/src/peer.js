@@ -16,6 +16,7 @@ export function createPeer({ iceServers, onOpen, onClose, onText }) {
     socket.emit("signal", { description: pc.localDescription });
   };
   const handle = async ({ description, candidate }) => {
+    if (!description && !candidate) return;
     if (candidate) {
       if (pc.remoteDescription) await pc.addIceCandidate(candidate);
       else queue.push(candidate);

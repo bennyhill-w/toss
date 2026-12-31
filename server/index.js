@@ -11,6 +11,9 @@ import {
   findByLaptop,
   findByPhone,
   dropPhone,
+  issueTokens,
+  detach,
+  resume,
 } from "./sessions.js";
 import { isBlocked, recordFailure } from "./limits.js";
 import { getIceServers } from "./turn.js";
@@ -77,8 +80,18 @@ io.on("connection", (socket) => {
       return reply({ error: expired ? "Code expired." : "Rejected." });
     }
     s.status = "paired";
-    io.to(s.phone).emit("session:approved");
-    reply({ ok: true });
+    const tokens = issueTokens(s);
+    io.to(s.phone).emit("session:approved", tokens.phone);
+    reply({ ok: true, token: tokens.laptop });
+  });
+
+  socket.on("session:resume", (token, reply) => {
+    if (typeof reply !== "function") return;
+    const found = typeof token === "string" && resume(token, socket.id);
+    if (!found) return reply({ error: "Session ended" });
+    const { s, role } = found;
+    reply({ ok: true, role });
+    if (s.laptop && s.phone) io.to(s.laptop).to(s.phone).emit("peer:ready");
   });
 
   socket.on("ice:get", async (reply) => {
@@ -103,6 +116,15 @@ io.on("connection", (socket) => {
   });
 
   socket.on("disconnect", () => {
+    const away = detach(socket.id, (s) => {
+      for (const id of [s.laptop, s.phone])
+        if (id) io.to(id).emit("session:closed");
+    });
+    if (away) {
+      const other = away.role === "laptop" ? away.s.phone : away.s.laptop;
+      if (other) io.to(other).emit("peer:away");
+      return;
+    }
     const own = findByLaptop(socket.id);
     if (own?.phone) io.to(own.phone).emit("session:closed");
     removeByLaptop(socket.id);

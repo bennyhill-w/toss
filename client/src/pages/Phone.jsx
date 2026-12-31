@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { socket } from "../socket";
 import { createPeer } from "../peer";
 
+const KEY = "toss-phone";
+
 export default function Phone() {
   const [code, setCode] = useState("");
   const [status, setStatus] = useState("idle");
@@ -16,16 +18,36 @@ export default function Phone() {
     setReady(false);
   };
 
+  const openPeer = async () => {
+    closePeer();
+    const { iceServers } = await socket.emitWithAck("ice:get");
+    closePeer();
+    peer.current = createPeer({
+      iceServers,
+      onOpen: () => setReady(true),
+      onClose: () => setReady(false),
+    });
+    peer.current.start();
+  };
+
   useEffect(() => {
-    socket.on("session:approved", async () => {
-      setStatus("paired");
-      const { iceServers } = await socket.emitWithAck("ice:get");
-      peer.current = createPeer({
-        iceServers,
-        onOpen: () => setReady(true),
-        onClose: () => setReady(false),
+    socket.on("connect", () => {
+      const token = sessionStorage.getItem(KEY);
+      if (!token) return;
+      socket.emit("session:resume", token, (reply) => {
+        if (reply.error) {
+          sessionStorage.removeItem(KEY);
+          setStatus("idle");
+          setError("Session ended. Join again with a current code.");
+          return;
+        }
+        setStatus("paired");
       });
-      peer.current.start();
+    });
+    socket.on("session:approved", (token) => {
+      sessionStorage.setItem(KEY, token);
+      setStatus("paired");
+      openPeer();
     });
     socket.on("session:rejected", () => {
       closePeer();
@@ -34,13 +56,20 @@ export default function Phone() {
     });
     socket.on("session:closed", () => {
       closePeer();
+      sessionStorage.removeItem(KEY);
       setStatus("idle");
       setError("The laptop closed the session.");
     });
+    socket.on("peer:away", closePeer);
+    socket.on("signal", (data) => {
+      if (data.ready) openPeer();
+    });
     socket.on("disconnect", () => {
       closePeer();
-      setStatus("idle");
-      setError("Disconnected from the server.");
+      if (!sessionStorage.getItem(KEY)) {
+        setStatus("idle");
+        setError("Disconnected from the server.");
+      }
     });
     socket.connect();
     return () => {

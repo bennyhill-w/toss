@@ -61,3 +61,36 @@ export function dropPhone(id) {
     return s;
   }
 }
+
+const GRACE = 2 * 60 * 1000;
+const newToken = () => randomBytes(32).toString("base64url");
+
+export function issueTokens(s) {
+  s.tokens = { laptop: newToken(), phone: newToken() };
+  return s.tokens;
+}
+
+export function detach(id, onExpire) {
+  for (const s of sessions.values()) {
+    if (s.status !== "paired") continue;
+    const role = ["laptop", "phone"].find((r) => s[r] === id);
+    if (!role) continue;
+    s[role] = null;
+    clearTimeout(s.timer);
+    s.timer = setTimeout(() => {
+      sessions.delete(s.id);
+      onExpire(s);
+    }, GRACE);
+    return { s, role };
+  }
+}
+
+export function resume(token, id) {
+  for (const s of sessions.values()) {
+    const role = ["laptop", "phone"].find((r) => s.tokens?.[r] === token);
+    if (!role) continue;
+    s[role] = id;
+    if (s.laptop && s.phone) clearTimeout(s.timer);
+    return { s, role };
+  }
+}

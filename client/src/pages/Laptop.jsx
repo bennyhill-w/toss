@@ -3,6 +3,7 @@ import { socket } from "../socket";
 import { createPeer } from "../peer";
 
 const create = (done) => socket.emit("session:create", done);
+const KEY = "toss-laptop";
 
 export default function Laptop() {
   const [code, setCode] = useState("");
@@ -19,9 +20,14 @@ export default function Laptop() {
     setItems((old) => [{ id, text }, ...old]);
   };
 
-  const reset = () => {
+  const closePeer = () => {
     peer.current?.close();
     peer.current = null;
+  };
+
+  const reset = () => {
+    closePeer();
+    sessionStorage.removeItem(KEY);
     create((s) => {
       setCode(s.code);
       setDeadline(Date.now() + s.expiresIn);
@@ -29,34 +35,71 @@ export default function Laptop() {
     });
   };
 
+  const openPeer = async () => {
+    closePeer();
+    const { iceServers } = await socket.emitWithAck("ice:get");
+    closePeer();
+    peer.current = createPeer({
+      iceServers,
+      onText: land,
+      onOpen: () => setStatus("paired"),
+      onClose: () => setStatus("reconnecting"),
+    });
+  };
+
+  const connect = () => {
+    const token = sessionStorage.getItem(KEY);
+    if (!token) return reset();
+    setCode("");
+    setStatus("reconnecting");
+    socket.emit("session:resume", token, (r) => {
+      if (r.error) reset();
+    });
+  };
+
   useEffect(() => {
-    socket.on("connect", reset);
+    socket.on("connect", connect);
     socket.on("session:request", () => setStatus("request"));
+    socket.on("session:closed", reset);
     socket.on("phone:left", reset);
+    socket.on("peer:away", () => {
+      closePeer();
+      setStatus("reconnecting");
+    });
+    socket.on("peer:ready", async () => {
+      await openPeer();
+      socket.emit("signal", { ready: true });
+    });
     socket.on("disconnect", () => {
-      peer.current?.close();
-      peer.current = null;
+      closePeer();
       setCode("");
       setStatus("disconnected");
     });
     socket.connect();
     return () => {
-      peer.current?.close();
-      peer.current = null;
+      closePeer();
       socket.off();
       socket.disconnect();
     };
   }, []);
 
+  useEffect(() => {
+    if (items.length === 0) return;
+    const warn = (e) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [items.length]);
+
   const answer = async (allow) => {
     if (allow) {
       setStatus("approving");
-      const { iceServers } = await socket.emitWithAck("ice:get");
-      peer.current = createPeer({ iceServers, onText: land });
+      await openPeer();
     }
     socket.emit("session:approve", allow, (r) => {
-      if (r.ok) setStatus("paired");
-      else reset();
+      if (!r.ok) return reset();
+      sessionStorage.setItem(KEY, r.token);
+      setCode("");
+      setStatus((s) => (s === "paired" ? s : "connecting"));
     });
   };
 
