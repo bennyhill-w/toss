@@ -11,6 +11,7 @@ export default function Laptop() {
   const [status, setStatus] = useState("waiting");
   const [deadline, setDeadline] = useState(0);
   const [items, setItems] = useState([]);
+  const [incoming, setIncoming] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
   const [copyError, setCopyError] = useState("");
   const nextId = useRef(0);
@@ -24,6 +25,7 @@ export default function Laptop() {
   const closePeer = () => {
     peer.current?.close();
     peer.current = null;
+    setIncoming(null);
   };
 
   const reset = () => {
@@ -44,6 +46,7 @@ export default function Laptop() {
       iceServers,
       onText: (text) => land({ text }),
       onFile: (file) => land({ file, url: URL.createObjectURL(file) }),
+      onIncoming: setIncoming,
       onOpen: () => setStatus("paired"),
       onClose: () => setStatus("reconnecting"),
     });
@@ -115,6 +118,12 @@ export default function Laptop() {
     <main>
       <h1>{code}</h1>
       <p>{status}</p>
+      {incoming && (
+        <p>
+          Receiving {incoming.name}: {incoming.percent}%
+          <progress value={incoming.percent} max="100" />
+        </p>
+      )}
       <ul>
         {items.map((item) => (
           <li key={item.id}>
