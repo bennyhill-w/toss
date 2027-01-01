@@ -11,7 +11,6 @@ export default function Phone() {
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
   const [text, setText] = useState("");
-  const [fileProgress, setFileProgress] = useState(null);
   const [fileMessage, setFileMessage] = useState("");
   const [sending, setSending] = useState(false);
   const [held, setHeld] = useState(null);
@@ -126,7 +125,6 @@ export default function Phone() {
     if (!file) return;
     setHeld(file);
     setFileMessage("");
-    setFileProgress(null);
   };
 
   const tossHeld = async () => {
@@ -135,16 +133,14 @@ export default function Phone() {
       setFileMessage("Reconnecting, pick again");
       return;
     }
-    setFileMessage("");
-    setFileProgress(0);
+    setFileMessage("Tossed…");
     setSending(true);
     try {
-      await peer.current.sendFile(held, setFileProgress);
+      await peer.current.sendFile(held);
       setFileMessage("Landed");
       setHeld(null);
     } catch (err) {
       setFileMessage(err.message);
-      setFileProgress(null);
       setAttempt((n) => n + 1);
     } finally {
       setSending(false);
@@ -206,13 +202,6 @@ export default function Phone() {
                 Toss
               </button>
             </>
-          )}
-          {fileProgress !== null && !fileMessage && (
-            <p className="slow-only">
-              {fileProgress === 1
-                ? "Confirming…"
-                : `${Math.round(fileProgress * 100)}%`}
-            </p>
           )}
           {fileMessage && <p>{fileMessage}</p>}
         </>

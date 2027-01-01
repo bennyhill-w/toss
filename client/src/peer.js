@@ -3,6 +3,21 @@ import { socket } from "./socket";
 const CHUNK = 16 * 1024;
 export const MAX_SIZE = 100 * 1024 * 1024;
 
+const makeThumb = async (file) => {
+  if (!file.type.startsWith("image/")) return null;
+  try {
+    const img = await createImageBitmap(file, { resizeWidth: 320 });
+    const canvas = document.createElement("canvas");
+    canvas.width = img.width;
+    canvas.height = img.height;
+    canvas.getContext("2d").drawImage(img, 0, 0);
+    const url = canvas.toDataURL("image/jpeg", 0.6);
+    return url.length < 48000 ? url : null;
+  } catch {
+    return null;
+  }
+};
+
 export function createPeer({
   iceServers,
   onOpen,
@@ -38,7 +53,7 @@ export function createPeer({
       const percent = Math.floor((incoming.got / incoming.size) * 100);
       if (percent !== incoming.percent) {
         incoming.percent = percent;
-        onIncoming?.({ name: incoming.name, percent });
+        onIncoming?.({ name: incoming.name, percent, thumb: incoming.thumb });
       }
       return;
     }
@@ -46,8 +61,11 @@ export function createPeer({
     if (m.type === "text") onText?.(m.text);
     if (m.type === "received") ack?.();
     if (m.type === "file-start") {
-      incoming = m.size <= MAX_SIZE ? { ...m, parts: [], got: 0 } : null;
-      if (incoming) onIncoming?.({ name: m.name, percent: 0 });
+      const thumb = m.thumb?.startsWith("data:image/jpeg;base64,")
+        ? m.thumb
+        : null;
+      incoming = m.size <= MAX_SIZE ? { ...m, thumb, parts: [], got: 0 } : null;
+      if (incoming) onIncoming?.({ name: m.name, percent: 0, thumb });
     }
     if (m.type === "file-end") {
       if (incoming && incoming.got === incoming.size) {
@@ -66,12 +84,14 @@ export function createPeer({
     if (file.size > MAX_SIZE) throw new Error("File is over 100 MB");
     busy = true;
     try {
+      const thumb = await makeThumb(file);
       channel.send(
         JSON.stringify({
           type: "file-start",
           name: file.name,
           mime: file.type,
           size: file.size,
+          thumb,
         }),
       );
       for (let at = 0; at < file.size; at += CHUNK) {

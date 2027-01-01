@@ -26,10 +26,10 @@ export default function Laptop() {
   const [status, setStatus] = useState("waiting");
   const [deadline, setDeadline] = useState(0);
   const [items, setItems] = useState([]);
-  const [incoming, setIncoming] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
   const [copyError, setCopyError] = useState("");
   const nextId = useRef(0);
+  const pending = useRef(null);
   const peer = useRef(null);
 
   const land = (item) => {
@@ -37,10 +37,35 @@ export default function Laptop() {
     setItems((old) => [{ id, ...item }, ...old]);
   };
 
+  const onIncoming = (info) => {
+    if (!info) {
+      const id = pending.current;
+      pending.current = null;
+      setItems((old) => old.filter((item) => item.id !== id));
+      return;
+    }
+    pending.current ??= ++nextId.current;
+    const id = pending.current;
+    setItems((old) =>
+      old.some((item) => item.id === id)
+        ? old.map((item) => (item.id === id ? { ...item, ...info } : item))
+        : [{ id, ...info }, ...old],
+    );
+  };
+
+  const onFile = (file) => {
+    const id = pending.current;
+    pending.current = null;
+    const url = URL.createObjectURL(file);
+    setItems((old) =>
+      old.map((item) => (item.id === id ? { id, file, url } : item)),
+    );
+  };
+
   const closePeer = () => {
     peer.current?.close();
     peer.current = null;
-    setIncoming(null);
+    onIncoming(null);
   };
 
   const reset = () => {
@@ -61,8 +86,8 @@ export default function Laptop() {
     peer.current = createPeer({
       iceServers,
       onText: (text) => land({ text }),
-      onFile: (file) => land({ file, url: URL.createObjectURL(file) }),
-      onIncoming: setIncoming,
+      onFile,
+      onIncoming,
       onOpen: () => setStatus("paired"),
       onClose: () => setStatus("reconnecting"),
     });
@@ -158,17 +183,21 @@ export default function Laptop() {
           marginSize={4}
         />
       )}
-      {incoming && (
-        <p className="slow-only">
-          Receiving {incoming.name}: {incoming.percent}%
-          <progress value={incoming.percent} max="100" />
-        </p>
-      )}
       <ul>
         {items.map((item) => (
           <li key={item.id} className="landed">
             {item.file ? (
               <FileCard file={item.file} url={item.url} />
+            ) : item.name ? (
+              <>
+                {item.thumb && <img src={item.thumb} width="200" alt="" />}
+                <p>{item.name}</p>
+                <progress
+                  className="slow-only"
+                  value={item.percent}
+                  max="100"
+                />
+              </>
             ) : (
               <>
                 <span>{item.text}</span>
