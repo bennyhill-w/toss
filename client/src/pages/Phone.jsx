@@ -131,6 +131,7 @@ export default function Phone() {
     if (!held) return;
     if (!ready || !peer.current) {
       setFileMessage("Reconnecting, pick again");
+      setAttempt((n) => n + 1);
       return;
     }
     setFileMessage("Tossed…");
@@ -154,6 +155,7 @@ export default function Phone() {
       const answer = await DeviceMotionEvent.requestPermission();
       if (answer !== "granted") return setError("Motion access was denied.");
     }
+    setError("");
     setFlick(true);
   };
 

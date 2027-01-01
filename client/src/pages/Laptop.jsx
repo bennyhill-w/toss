@@ -219,15 +219,17 @@ export default function Laptop() {
                 </button>
               </>
             )}
-            <button
-              type="button"
-              onClick={() => {
-                if (item.url) URL.revokeObjectURL(item.url);
-                setItems((old) => old.filter(({ id }) => id !== item.id));
-              }}
-            >
-              Remove
-            </button>
+            {(item.file || !item.name) && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (item.url) URL.revokeObjectURL(item.url);
+                  setItems((old) => old.filter(({ id }) => id !== item.id));
+                }}
+              >
+                Remove
+              </button>
+            )}
           </li>
         ))}
       </ul>
