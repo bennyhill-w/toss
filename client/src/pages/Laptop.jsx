@@ -58,7 +58,9 @@ export default function Laptop() {
     pending.current = null;
     const url = URL.createObjectURL(file);
     setItems((old) =>
-      old.map((item) => (item.id === id ? { id, file, url } : item)),
+      old.map((item) =>
+        item.id === id ? { id, file, url, aim: item.aim } : item,
+      ),
     );
   };
 
@@ -175,26 +177,36 @@ export default function Laptop() {
   return (
     <main className={`laptop ${status}`}>
       <header>
-      <h1 className="code">{code}</h1>
-      <p className="status">{LABELS[status]}</p>
-      {status === "waiting" && code && (
-        <QRCodeSVG
-          value={`${location.origin}/join#s=${secret}`}
-          size={220}
-          marginSize={4}
-          className="qr"
-        />
-      )}
+        <h1 className="code">{code}</h1>
+        <p className="status">{LABELS[status]}</p>
+        {status === "waiting" && code && (
+          <QRCodeSVG
+            value={`${location.origin}/join#s=${secret}`}
+            size={220}
+            marginSize={4}
+            className="qr"
+          />
+        )}
       </header>
       {status === "request" && (
         <>
           <button onClick={() => answer(true)}>Allow</button>
-          <button className="ghost" onClick={() => answer(false)}>Reject</button>
+          <button className="ghost" onClick={() => answer(false)}>
+            Reject
+          </button>
         </>
       )}
       <ul className="table">
         {items.map((item) => (
-          <li key={item.id} className="landed">
+          <li
+            key={item.id}
+            className="landed"
+            style={{
+              "--from": `${(Number(item.aim?.x) || 0) * 60}vw`,
+              "--spin": `${(Number(item.aim?.x) || 0) * 25 - 9}deg`,
+              "--time": `${0.65 - (Number(item.aim?.power) || 0.5) * 0.3}s`,
+            }}
+          >
             {item.file ? (
               <FileCard file={item.file} url={item.url} />
             ) : item.name ? (

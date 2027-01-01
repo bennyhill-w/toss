@@ -53,7 +53,12 @@ export function createPeer({
       const percent = Math.floor((incoming.got / incoming.size) * 100);
       if (percent !== incoming.percent) {
         incoming.percent = percent;
-        onIncoming?.({ name: incoming.name, percent, thumb: incoming.thumb });
+        onIncoming?.({
+          name: incoming.name,
+          percent,
+          thumb: incoming.thumb,
+          aim: incoming.aim,
+        });
       }
       return;
     }
@@ -65,7 +70,13 @@ export function createPeer({
         ? m.thumb
         : null;
       incoming = m.size <= MAX_SIZE ? { ...m, thumb, parts: [], got: 0 } : null;
-      if (incoming) onIncoming?.({ name: m.name, percent: 0, thumb });
+      if (incoming)
+        onIncoming?.({
+          name: m.name,
+          percent: 0,
+          thumb,
+          aim: m.aim,
+        });
     }
     if (m.type === "file-end") {
       if (incoming && incoming.got === incoming.size) {
@@ -79,7 +90,7 @@ export function createPeer({
     }
   };
 
-  const sendFile = async (file, onProgress) => {
+  const sendFile = async (file, aim) => {
     if (busy) throw new Error("A file is already sending");
     if (file.size > MAX_SIZE) throw new Error("File is over 100 MB");
     busy = true;
@@ -92,13 +103,13 @@ export function createPeer({
           mime: file.type,
           size: file.size,
           thumb,
+          aim,
         }),
       );
       for (let at = 0; at < file.size; at += CHUNK) {
         if (channel.bufferedAmount > 4 * 1024 * 1024)
           await wait((done) => (channel.onbufferedamountlow = done));
         channel.send(await file.slice(at, at + CHUNK).arrayBuffer());
-        onProgress?.(Math.min(at + CHUNK, file.size) / file.size);
       }
       const confirmed = wait((done) => (ack = done));
       channel.send(JSON.stringify({ type: "file-end" }));

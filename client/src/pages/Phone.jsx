@@ -138,7 +138,7 @@ export default function Phone() {
     );
   };
 
-  const tossHeld = async () => {
+  const tossHeld = async (aim = { x: 0, power: 0.5 }) => {
     const batch = held;
     if (!batch.length) return;
     if (!ready || !peer.current) {
@@ -151,7 +151,7 @@ export default function Phone() {
     try {
       for (const item of batch) {
         setFileMessage(`Tossed… ${landed} of ${batch.length} landed`);
-        await peer.current.sendFile(item.file);
+        await peer.current.sendFile(item.file, aim);
         landed++;
         setHeld((old) => old.filter(({ id }) => id !== item.id));
       }
@@ -229,7 +229,7 @@ export default function Phone() {
               </SwipeCard>
               <button
                 type="button"
-                onClick={tossHeld}
+                onClick={() => tossHeld()}
                 disabled={!ready || sending}
               >
                 Toss
