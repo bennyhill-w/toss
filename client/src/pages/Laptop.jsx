@@ -164,7 +164,7 @@ export default function Laptop() {
 
   if (!started) {
     return (
-      <main>
+      <main className="intro">
         <h1>Toss</h1>
         <p>Throw files from your phone to this computer. No app, no cable.</p>
         <button onClick={() => setStarted(true)}>Connect</button>
@@ -173,17 +173,26 @@ export default function Laptop() {
   }
 
   return (
-    <main>
-      <h1>{code}</h1>
-      <p>{LABELS[status]}</p>
+    <main className={`laptop ${status}`}>
+      <header>
+      <h1 className="code">{code}</h1>
+      <p className="status">{LABELS[status]}</p>
       {status === "waiting" && code && (
         <QRCodeSVG
           value={`${location.origin}/join#s=${secret}`}
           size={220}
           marginSize={4}
+          className="qr"
         />
       )}
-      <ul>
+      </header>
+      {status === "request" && (
+        <>
+          <button onClick={() => answer(true)}>Allow</button>
+          <button className="ghost" onClick={() => answer(false)}>Reject</button>
+        </>
+      )}
+      <ul className="table">
         {items.map((item) => (
           <li key={item.id} className="landed">
             {item.file ? (
@@ -234,12 +243,6 @@ export default function Laptop() {
         ))}
       </ul>
       {copyError && <p>{copyError}</p>}
-      {status === "request" && (
-        <>
-          <button onClick={() => answer(true)}>Allow</button>
-          <button onClick={() => answer(false)}>Reject</button>
-        </>
-      )}
     </main>
   );
 }

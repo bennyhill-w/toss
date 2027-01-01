@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { socket } from "../socket";
 import { createPeer } from "../peer";
 import SwipeCard from "../components/SwipeCard";
+import Stack from "../components/Stack";
+import { MAX_SIZE } from "../peer";
 
 const KEY = "toss-phone";
+const LIMIT = 50;
 
 export default function Phone() {
   const [code, setCode] = useState("");
@@ -13,10 +16,11 @@ export default function Phone() {
   const [text, setText] = useState("");
   const [fileMessage, setFileMessage] = useState("");
   const [sending, setSending] = useState(false);
-  const [held, setHeld] = useState(null);
+  const [held, setHeld] = useState([]);
   const [attempt, setAttempt] = useState(0);
   const [flick, setFlick] = useState(false);
   const peer = useRef(null);
+  const nextId = useRef(0);
 
   const closePeer = () => {
     peer.current?.close();
@@ -118,30 +122,44 @@ export default function Phone() {
     setText("");
   };
 
-  const chooseFile = (event) => {
+  const chooseFiles = (event) => {
     const input = event.target;
-    const file = input.files?.[0];
+    const picked = Array.from(input.files ?? []);
     input.value = "";
-    if (!file) return;
-    setHeld(file);
-    setFileMessage("");
+    if (!picked.length) return;
+    const fits = picked.filter((file) => file.size <= MAX_SIZE);
+    const added = fits
+      .slice(0, LIMIT - held.length)
+      .map((file) => ({ id: ++nextId.current, file }));
+    setHeld((old) => [...old, ...added]);
+    const skipped = picked.length - added.length;
+    setFileMessage(
+      skipped ? `${skipped} skipped. Limit: ${LIMIT} files, 100 MB each.` : "",
+    );
   };
 
   const tossHeld = async () => {
-    if (!held) return;
+    const batch = held;
+    if (!batch.length) return;
     if (!ready || !peer.current) {
-      setFileMessage("Reconnecting, pick again");
+      setFileMessage("Reconnecting. Swipe again in a moment.");
       setAttempt((n) => n + 1);
       return;
     }
-    setFileMessage("Tossed…");
     setSending(true);
+    let landed = 0;
     try {
-      await peer.current.sendFile(held);
-      setFileMessage("Landed");
-      setHeld(null);
+      for (const item of batch) {
+        setFileMessage(`Tossed… ${landed} of ${batch.length} landed`);
+        await peer.current.sendFile(item.file);
+        landed++;
+        setHeld((old) => old.filter(({ id }) => id !== item.id));
+      }
+      setFileMessage(landed === 1 ? "Landed" : `All ${landed} landed`);
     } catch (err) {
-      setFileMessage(err.message);
+      setFileMessage(
+        `${err.message}. ${batch.length - landed} still on your phone.`,
+      );
       setAttempt((n) => n + 1);
     } finally {
       setSending(false);
@@ -155,16 +173,15 @@ export default function Phone() {
       const answer = await DeviceMotionEvent.requestPermission();
       if (answer !== "granted") return setError("Motion access was denied.");
     }
-    setError("");
     setFlick(true);
   };
 
   return (
-    <main>
-      <h1>Join Session</h1>
+    <main className="phone">
+      <h1>{status === "paired" ? "Throw it." : "Join your laptop"}</h1>
       {status === "paired" ? (
         <>
-          <p>{ready ? "Paired" : "Connecting…"}</p>
+          <p>{ready ? "Connected" : "Connecting…"}</p>
           {ready && (
             <form onSubmit={toss}>
               <input
@@ -179,12 +196,22 @@ export default function Phone() {
           )}
           <button
             type="button"
+            className="ghost"
             onClick={flick ? () => setFlick(false) : enableFlick}
           >
             {flick ? "Turn flick off" : "Turn flick on"}
           </button>
-          <input type="file" onChange={chooseFile} disabled={sending} />
-          {held && (
+          <label className={sending ? "pick off" : "pick"}>
+            {held.length ? "Add more" : "Choose files"}
+            <input
+              type="file"
+              multiple
+              hidden
+              onChange={chooseFiles}
+              disabled={sending}
+            />
+          </label>
+          {held.length > 0 && (
             <>
               <SwipeCard
                 key={attempt}
@@ -192,9 +219,13 @@ export default function Phone() {
                 disabled={!ready || sending}
                 flick={flick}
               >
-                <p>{held.name}</p>
-                <p>Swipe up to toss</p>
-                {!ready && <p>Reconnecting, pick again</p>}
+                <Stack items={held} />
+                <p>
+                  {held.length === 1
+                    ? held[0].file.name
+                    : `${held.length} files`}
+                </p>
+                <p>{ready ? "Swipe up to toss" : "Reconnecting…"}</p>
               </SwipeCard>
               <button
                 type="button"
@@ -202,6 +233,14 @@ export default function Phone() {
                 disabled={!ready || sending}
               >
                 Toss
+              </button>
+              <button
+                type="button"
+                className="ghost"
+                onClick={() => setHeld([])}
+                disabled={sending}
+              >
+                Clear
               </button>
             </>
           )}

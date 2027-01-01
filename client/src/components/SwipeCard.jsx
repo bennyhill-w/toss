@@ -46,16 +46,12 @@ export default function SwipeCard({ onToss, disabled, flick, children }) {
 
   return (
     <div
+      className="toss-card"
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}
       onPointerCancel={cancel}
       style={{
-        border: "2px dashed gray",
-        borderRadius: "16px",
-        padding: "80px 16px",
-        margin: "16px",
-        cursor: "grab",
         touchAction: "none",
         userSelect: "none",
         transform: `translateY(${gone ? "-120vh" : `${dy}px`})`,
