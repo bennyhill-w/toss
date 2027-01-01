@@ -137,3 +137,16 @@ code {
     animation: none;
   }
 }
+
+.slow-only {
+  animation: reveal 0s linear 0.7s both;
+}
+
+@keyframes reveal {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}

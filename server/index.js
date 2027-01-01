@@ -15,7 +15,7 @@ import {
   detach,
   resume,
 } from "./sessions.js";
-import { isBlocked, recordFailure } from "./limits.js";
+import { allowRelay, isBlocked, recordFailure } from "./limits.js";
 import { getIceServers } from "./turn.js";
 
 const app = express();
@@ -100,6 +100,9 @@ io.on("connection", (socket) => {
     const s = own ?? findByPhone(socket.id);
     const allowed = s?.status === "paired" || (own && s.status === "pending");
     if (!allowed) return reply({ error: "Not allowed" });
+    const ip =
+      socket.handshake.headers["cf-connecting-ip"] ?? socket.handshake.address;
+    if (!allowRelay(ip)) return reply({ error: "Relay limit reached" });
     try {
       reply({ iceServers: await getIceServers() });
     } catch (e) {

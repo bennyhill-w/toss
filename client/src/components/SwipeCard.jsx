@@ -13,7 +13,7 @@ export default function SwipeCard({ onToss, disabled, flick, children }) {
     const onMotion = (e) => {
       const a = e.acceleration;
       if (fired || !a) return;
-      if (Math.hypot(a.x ?? 0, a.y ?? 0, a.z ?? 0) < 18) return;
+      if (Math.hypot(a.x ?? 0, a.y ?? 0, a.z ?? 0) < 14) return;
       fired = true;
       setGone(true);
       onToss();

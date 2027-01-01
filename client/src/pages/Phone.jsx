@@ -39,6 +39,20 @@ export default function Phone() {
 
   useEffect(() => {
     socket.on("connect", () => {
+      const secret = new URLSearchParams(location.hash.slice(1)).get("s");
+      if (secret) {
+        sessionStorage.removeItem(KEY);
+        history.replaceState(null, "", "/join");
+        setStatus("pending");
+        setError("");
+        socket.emit("session:join", { secret }, (reply) => {
+          if (reply.error) {
+            setStatus("idle");
+            setError(reply.error);
+          }
+        });
+        return;
+      }
       const token = sessionStorage.getItem(KEY);
       if (!token) return;
       socket.emit("session:resume", token, (reply) => {
@@ -194,7 +208,7 @@ export default function Phone() {
             </>
           )}
           {fileProgress !== null && !fileMessage && (
-            <p>
+            <p className="slow-only">
               {fileProgress === 1
                 ? "Confirming…"
                 : `${Math.round(fileProgress * 100)}%`}

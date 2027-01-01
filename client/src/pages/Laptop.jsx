@@ -2,12 +2,27 @@ import { useEffect, useRef, useState } from "react";
 import { socket } from "../socket";
 import { createPeer } from "../peer";
 import FileCard from "../components/FileCard";
+import { QRCodeSVG } from "qrcode.react";
 
 const create = (done) => socket.emit("session:create", done);
 const KEY = "toss-laptop";
+const LABELS = {
+  waiting: "Scan the code, or type it on your phone",
+  request: "A phone wants to connect",
+  approving: "Approving…",
+  connecting: "Connecting…",
+  paired: "Connected. Toss something.",
+  reconnecting: "Phone away. Holding your spot…",
+  disconnected: "Lost the server. Retrying…",
+  failed: "Couldn't connect. Refresh both devices and try again.",
+};
 
 export default function Laptop() {
+  const [started, setStarted] = useState(() =>
+    Boolean(sessionStorage.getItem(KEY)),
+  );
   const [code, setCode] = useState("");
+  const [secret, setSecret] = useState("");
   const [status, setStatus] = useState("waiting");
   const [deadline, setDeadline] = useState(0);
   const [items, setItems] = useState([]);
@@ -33,6 +48,7 @@ export default function Laptop() {
     sessionStorage.removeItem(KEY);
     create((s) => {
       setCode(s.code);
+      setSecret(s.secret);
       setDeadline(Date.now() + s.expiresIn);
       setStatus("waiting");
     });
@@ -63,6 +79,7 @@ export default function Laptop() {
   };
 
   useEffect(() => {
+    if (!started) return;
     socket.on("connect", connect);
     socket.on("session:request", () => setStatus("request"));
     socket.on("session:closed", reset);
@@ -86,7 +103,7 @@ export default function Laptop() {
       socket.off();
       socket.disconnect();
     };
-  }, []);
+  }, [started]);
 
   useEffect(() => {
     if (items.length === 0) return;
@@ -114,12 +131,35 @@ export default function Laptop() {
     return () => clearTimeout(timer);
   }, [status, deadline]);
 
+  useEffect(() => {
+    if (status !== "connecting") return;
+    const timer = setTimeout(() => setStatus("failed"), 20000);
+    return () => clearTimeout(timer);
+  }, [status]);
+
+  if (!started) {
+    return (
+      <main>
+        <h1>Toss</h1>
+        <p>Throw files from your phone to this computer. No app, no cable.</p>
+        <button onClick={() => setStarted(true)}>Connect</button>
+      </main>
+    );
+  }
+
   return (
     <main>
       <h1>{code}</h1>
-      <p>{status}</p>
+      <p>{LABELS[status]}</p>
+      {status === "waiting" && code && (
+        <QRCodeSVG
+          value={`${location.origin}/join#s=${secret}`}
+          size={220}
+          marginSize={4}
+        />
+      )}
       {incoming && (
-        <p>
+        <p className="slow-only">
           Receiving {incoming.name}: {incoming.percent}%
           <progress value={incoming.percent} max="100" />
         </p>
