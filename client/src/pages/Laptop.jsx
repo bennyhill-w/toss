@@ -126,7 +126,7 @@ export default function Laptop() {
       )}
       <ul>
         {items.map((item) => (
-          <li key={item.id}>
+          <li key={item.id} className="landed">
             {item.file ? (
               <FileCard file={item.file} url={item.url} />
             ) : (

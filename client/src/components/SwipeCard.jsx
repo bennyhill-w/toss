@@ -1,11 +1,26 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const THRESHOLD = 120;
 
-export default function SwipeCard({ onToss, disabled, children }) {
+export default function SwipeCard({ onToss, disabled, flick, children }) {
   const [dy, setDy] = useState(0);
   const [gone, setGone] = useState(false);
   const start = useRef(null);
+
+  useEffect(() => {
+    if (!flick || disabled || gone) return;
+    let fired = false;
+    const onMotion = (e) => {
+      const a = e.acceleration;
+      if (fired || !a) return;
+      if (Math.hypot(a.x ?? 0, a.y ?? 0, a.z ?? 0) < 18) return;
+      fired = true;
+      setGone(true);
+      onToss();
+    };
+    window.addEventListener("devicemotion", onMotion);
+    return () => window.removeEventListener("devicemotion", onMotion);
+  }, [flick, disabled, gone, onToss]);
 
   const down = (e) => {
     if (disabled || gone) return;

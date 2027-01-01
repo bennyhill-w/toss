@@ -16,6 +16,7 @@ export default function Phone() {
   const [sending, setSending] = useState(false);
   const [held, setHeld] = useState(null);
   const [attempt, setAttempt] = useState(0);
+  const [flick, setFlick] = useState(false);
   const peer = useRef(null);
 
   const closePeer = () => {
@@ -136,6 +137,16 @@ export default function Phone() {
     }
   };
 
+  const enableFlick = async () => {
+    if (typeof DeviceMotionEvent === "undefined")
+      return setError("Flick isn't supported here.");
+    if (DeviceMotionEvent.requestPermission) {
+      const answer = await DeviceMotionEvent.requestPermission();
+      if (answer !== "granted") return setError("Motion access was denied.");
+    }
+    setFlick(true);
+  };
+
   return (
     <main>
       <h1>Join Session</h1>
@@ -154,6 +165,12 @@ export default function Phone() {
               </button>
             </form>
           )}
+          <button
+            type="button"
+            onClick={flick ? () => setFlick(false) : enableFlick}
+          >
+            {flick ? "Turn flick off" : "Turn flick on"}
+          </button>
           <input type="file" onChange={chooseFile} disabled={sending} />
           {held && (
             <>
@@ -161,6 +178,7 @@ export default function Phone() {
                 key={attempt}
                 onToss={tossHeld}
                 disabled={!ready || sending}
+                flick={flick}
               >
                 <p>{held.name}</p>
                 <p>Swipe up to toss</p>
